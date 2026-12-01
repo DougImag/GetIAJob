@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date
 from html import escape
@@ -35,15 +36,21 @@ def set_pin(user_id: int, job_id: int, pinned: bool) -> None:
             session.execute(delete(JobPin).where(JobPin.user_id == user_id, JobPin.job_id == job_id))
 
 
-def list_pins(user_id: int) -> list[PinnedOffer]:
-    """Offres épinglées, de la plus récemment épinglée à la plus ancienne."""
+def list_pins(user_id: int, job_ids: Collection[int] | None = None) -> list[PinnedOffer]:
+    """Offres épinglées, de la plus récemment épinglée à la plus ancienne.
+
+    `job_ids` limite la liste à ces offres (ex. celles d'une recherche) ; `None` = toutes.
+    """
+    query = (
+        select(JobOffer)
+        .join(JobPin, JobPin.job_id == JobOffer.id)
+        .where(JobPin.user_id == user_id)
+        .order_by(JobPin.created_at.desc(), JobPin.id.desc())
+    )
+    if job_ids is not None:
+        query = query.where(JobPin.job_id.in_(list(job_ids)))
     with session_scope() as session:
-        rows = session.execute(
-            select(JobOffer)
-            .join(JobPin, JobPin.job_id == JobOffer.id)
-            .where(JobPin.user_id == user_id)
-            .order_by(JobPin.created_at.desc(), JobPin.id.desc())
-        ).scalars()
+        rows = session.execute(query).scalars()
         return [PinnedOffer(j.id, j.title, j.company, j.location, j.url) for j in rows]
 
 
@@ -84,9 +91,19 @@ def compose_pins_mail(
     return subject, "\n".join(text).rstrip() + "\n", html
 
 
-def send_pins(user_id: int, email: str, scores: dict[int, float] | None = None) -> int:
-    """Envoie les offres épinglées à l'adresse de l'utilisateur ; renvoie le nombre d'offres."""
-    offers = list_pins(user_id)
+def send_pins(
+    user_id: int,
+    email: str,
+    scores: dict[int, float] | None = None,
+    job_ids: Collection[int] | None = None,
+) -> int:
+    """Envoie les offres épinglées à l'adresse de l'utilisateur ; renvoie le nombre d'offres.
+
+    `job_ids` limite l'envoi à ces offres (celles de la recherche affichée) ; `None` = toutes.
+    """
+    if job_ids is not None and not job_ids:
+        return 0
+    offers = list_pins(user_id, job_ids)
     if not offers:
         return 0
     send_mail([email], *compose_pins_mail(offers, scores))

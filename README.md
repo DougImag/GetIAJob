@@ -107,7 +107,7 @@ Deux offres sont considérées « du même genre » au-delà d'une similarité c
 
 **Réajuster avec mes avis** crée une nouvelle recherche avec les mêmes critères et les avis actuels, **sans interroger les sites d'annonces** : seul le tri est refait.
 
-**Épingler** (bouton sous chaque offre ; une offre épinglée a un bouton « Épinglée » ambre et un liseré ambre sur sa carte) met l'offre de côté, quelle que soit la recherche, sans influencer le tri. Le bouton **Envoyer (n)** de l'en-tête d'une recherche envoie à l'adresse du compte un e-mail avec le titre, l'entreprise, le lieu, le score et le lien de chaque offre épinglée (serveur SMTP des alertes : `SMTP_*`, ou à défaut `IMAP_*`). Les épingles restent après l'envoi : on les retire une à une depuis les cartes.
+**Épingler** (bouton sous chaque offre ; une offre épinglée a un bouton « Épinglée » ambre et un liseré ambre sur sa carte) met l'offre de côté, quelle que soit la recherche, sans influencer le tri. Le bouton **Envoyer (n)** de l'en-tête d'une recherche envoie à l'adresse du compte un e-mail avec le titre, l'entreprise, le lieu, le score et le lien de chaque offre épinglée **de cette recherche** (les épingles des autres recherches ne partent pas ; `n` ne compte que celles de la recherche affichée) (serveur SMTP des alertes : `SMTP_*`, ou à défaut `IMAP_*`). Les épingles restent après l'envoi : on les retire une à une depuis les cartes.
 
 **Offres consultées** : ouvrir une annonce depuis une carte (bouton *Voir l'offre* ou titre, clic ou clic molette) l'enregistre comme consultée pour le compte (table `job_views`, date de la première consultation). Sa carte apparaît ensuite grisée, avec une pastille « Consultée le jj/mm », dans toutes les recherches où elle figure ; le nombre d'offres déjà consultées s'affiche sous les filtres. Le filtre **« Masquer les offres déjà consultées »** (à droite de « Masquer les offres écartées », désactivé par défaut, conservé d'une recherche à l'autre pendant la session) les retire de la liste. Rien n'est enregistré en consultation en lecture seule.
 
@@ -587,6 +587,9 @@ Tous les scripts passent par `scripts/cron-run.sh <journal> <commande>` (contene
 - [ ] Réinitialisation du mot de passe par email
 
 ## Journal des évolutions
+
+### 0.12.6 — 2026-12-01
+- **Offres épinglées — envoi par recherche** : le bouton **Envoyer (n)** d'une recherche n'envoie plus que les offres épinglées de cette recherche, et son compteur ne compte qu'elles. Jusqu'ici, toutes les épingles du compte partaient, y compris celles des recherches précédentes. Les épingles restent en place après l'envoi.
 
 ### 0.12.5 — 2026-11-26
 - **Configurations de LLM — réglages communs dans le bloc `DEFAULT`** : `LLM_PROFILES__DEFAULT__BASE_URL` (adresse d'Ollama, aussi pour les embeddings), `NUM_CTX`, `EMBEDDING_MODEL` et `EMBEDDING_DIM` priment sur `OLLAMA_BASE_URL`, `LLM_NUM_CTX`, `EMBEDDING_MODEL` et `EMBEDDING_DIM`. Chaque configuration Ollama peut avoir sa propre adresse (`BASE_URL`, jusqu'ici ignoré) et son contexte (`NUM_CTX`), affichés dans *Admin › Paramètres* et utilisés par *Tester* ; les embeddings restent communs (lus dans `DEFAULT` seulement).

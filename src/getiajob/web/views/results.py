@@ -381,12 +381,16 @@ def _criteria_chips(s: SearchSession) -> str:
     return "".join(f'<span class="gj-chip">{icon(i, 13)}{escape(t)}</span>' for i, t in chips)
 
 
-def _send_pins_button(user: SessionUser, s: SearchSession, n_pins: int) -> None:
-    """Envoie à l'utilisateur, par e-mail, les liens de ses offres épinglées."""
+def _send_pins_button(user: SessionUser, s: SearchSession, pins: set[int]) -> None:
+    """Envoie à l'utilisateur, par e-mail, les liens des offres épinglées de cette recherche."""
+    n_pins = len(pins)
     if n_pins:
-        help_text = f"M'envoyer par e-mail ({user.email}) les liens de mes {n_pins} offre(s) épinglée(s)"
+        help_text = (
+            f"M'envoyer par e-mail ({user.email}) les liens des {n_pins} offre(s) "
+            "épinglée(s) de cette recherche"
+        )
     else:
-        help_text = "Épingle des offres (icône sur chaque carte) pour te les envoyer par e-mail"
+        help_text = "Épingle des offres de cette recherche (bouton sur chaque carte) pour les envoyer"
     if st.button(
         f"Envoyer ({n_pins})" if n_pins else "Envoyer",
         icon=":material/forward_to_inbox:",
@@ -396,14 +400,14 @@ def _send_pins_button(user: SessionUser, s: SearchSession, n_pins: int) -> None:
     ):
         scores = {r["job_id"]: r["final_score"] for r in s.results or [] if r.get("job_id")}
         try:
-            sent = send_pins(user.id, user.email, scores)
+            sent = send_pins(user.id, user.email, scores, job_ids=pins)
         except Exception as exc:  # SMTP non configuré, refus du serveur…
             st.error(f"Envoi impossible : {exc}", icon=":material/error:")
         else:
             st.toast(f"{sent} offre(s) envoyée(s) à {user.email}", icon=":material/mark_email_read:")
 
 
-def _search_header(user: SessionUser, s: SearchSession, n_pins: int = 0) -> None:
+def _search_header(user: SessionUser, s: SearchSession, search_pins: set[int] | None = None) -> None:
     user_id = user.id
     cv = next((c for c in list_cvs(user_id) if c.id == s.cv_id), None)
     with st.container(border=True):
@@ -429,7 +433,7 @@ def _search_header(user: SessionUser, s: SearchSession, n_pins: int = 0) -> None
                     icon=":material/download:",
                     help="Télécharger le rapport Markdown",
                 )
-                _send_pins_button(user, s, n_pins)
+                _send_pins_button(user, s, search_pins or set())
             if s.status in ("pending", "running"):
                 if st.button(
                     "Arrêter",
@@ -787,7 +791,9 @@ def render() -> None:
     s = get_search(user.id, choice.id)
 
     pins = pinned_ids(user.id)
-    _search_header(user, s, len(pins))
+    # L'envoi par e-mail ne concerne que les épingles des offres de cette recherche
+    search_job_ids = {r["job_id"] for r in s.results or [] if r.get("job_id")}
+    _search_header(user, s, pins & search_job_ids)
 
     if s.status in ("pending", "running"):
         _live_status(user.id, s.id)
