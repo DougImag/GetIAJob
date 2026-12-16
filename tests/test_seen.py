@@ -33,3 +33,39 @@ def test_search_chips_show_excluded_seen_offers():
 
     s = SimpleNamespace(params={"preferences": {"ranking": {"seen_job_ids": [1, 2, 3]}}})
     assert "3 offre(s) déjà consultée(s) écartée(s)" in _criteria_chips(s)
+
+
+def test_preferences_carry_proposed_offers():
+    from getiajob.config import Preferences
+    from getiajob.services.searches import SearchOptions, build_preferences
+    from getiajob.services.users import ProfileData
+
+    prefs = build_preferences(ProfileData(), SearchOptions(), Preferences(), proposed_job_ids=[3, 9])
+    assert prefs.ranking.proposed_job_ids == [3, 9]
+    assert Preferences.model_validate(prefs.model_dump(mode="json")) == prefs
+    assert build_preferences(ProfileData(), SearchOptions(), Preferences()).ranking.proposed_job_ids == []
+
+
+def test_proposed_ids_merges_results_of_previous_searches(monkeypatch):
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+
+    from getiajob.services import seen
+
+    rows = [[{"job_id": 5}, {"job_id": 2}], None, [{"job_id": 5}, {"title": "sans id"}], []]
+
+    @contextmanager
+    def fake_scope():
+        yield SimpleNamespace(scalars=lambda _query: rows)
+
+    monkeypatch.setattr(seen, "session_scope", fake_scope)
+    assert seen.proposed_ids(1) == [2, 5]
+
+
+def test_search_chips_show_excluded_proposed_offers():
+    from types import SimpleNamespace
+
+    from getiajob.web.views.results import _criteria_chips
+
+    s = SimpleNamespace(params={"preferences": {"ranking": {"proposed_job_ids": [1, 2]}}})
+    assert "2 offre(s) des recherches précédentes écartée(s)" in _criteria_chips(s)

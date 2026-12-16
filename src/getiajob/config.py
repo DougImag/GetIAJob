@@ -265,6 +265,9 @@ class RankingPreferences(BaseModel):
     seen_job_ids: list[int] = Field(
         default_factory=list, description="Offres déjà consultées (« Voir l'offre ») : exclues"
     )
+    proposed_job_ids: list[int] = Field(
+        default_factory=list, description="Offres déjà proposées par une recherche précédente : exclues"
+    )
     feedback_points: float = Field(default=10, ge=0, le=30, description="Ajustement max du score (points)")
 
 

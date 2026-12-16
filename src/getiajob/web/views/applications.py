@@ -29,7 +29,7 @@ from getiajob.services.applications import (
     update_note,
 )
 from getiajob.web.layout import score_color
-from getiajob.web.state import APPLICATION_FOCUS_KEY, is_read_only, require_user
+from getiajob.web.state import APPLICATION_FOCUS_KEY, go, is_read_only, require_user
 from getiajob.web.views.cv import ico
 
 EDITABLE_KINDS = [k for k in NOTE_KINDS if k != "status"]
@@ -451,9 +451,15 @@ def render() -> None:
     apps = list_applications(user.id)
     focus = st.session_state.pop(APPLICATION_FOCUS_KEY, None)
 
-    c1, c2 = st.columns([4, 1.4], vertical_alignment="center")
+    c1, c2, c3 = st.columns([3.4, 1.2, 1.4], vertical_alignment="center")
     c1.markdown("## Mes candidatures")
-    with c2:
+    if apps and c2.button(
+        "Cockpit",
+        icon=":material/monitoring:",
+        help="Vue d'ensemble : entreprises, secteurs, frise, taux de réponse",
+    ):
+        go("cockpit")
+    with c3:
         _manual_form(user.id)
 
     if not apps:

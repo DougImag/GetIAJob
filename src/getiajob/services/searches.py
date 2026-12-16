@@ -59,7 +59,7 @@ class SearchOptions:
 
 # Valeurs du formulaire mémorisées en plus des SearchOptions. « Ne pas interroger les sites » et
 # « Ré-évaluer toutes les offres » n'en font pas partie : ce sont des actions ponctuelles.
-FORM_EXTRAS = ("cv_id", "use_feedback", "feedback_llm", "hide_seen", "confirm_llm")
+FORM_EXTRAS = ("cv_id", "use_feedback", "feedback_llm", "hide_seen", "hide_proposed", "confirm_llm")
 # Recherche en pause après la collecte : l'utilisateur confirme (ou non) l'évaluation par le LLM
 AWAITING = "awaiting"
 
@@ -97,11 +97,13 @@ def build_preferences(
     base: Preferences | None = None,
     feedback: FeedbackSignals | None = None,
     seen_job_ids: list[int] | None = None,
+    proposed_job_ids: list[int] | None = None,
 ) -> Preferences:
     """Fusionne config YAML (valeurs par défaut) < fiche utilisateur < options de la recherche.
 
     `feedback` : avis de l'utilisateur sur des offres précédentes, figés dans la recherche.
     `seen_job_ids` : offres déjà consultées, exclues de la recherche.
+    `proposed_job_ids` : offres déjà proposées par une recherche précédente, exclues aussi.
     """
     feedback = feedback or FeedbackSignals()
     base = base or load_preferences()
@@ -136,6 +138,7 @@ def build_preferences(
         liked_job_ids=feedback.liked_job_ids,
         disliked_job_ids=feedback.disliked_job_ids,
         seen_job_ids=seen_job_ids or [],
+        proposed_job_ids=proposed_job_ids or [],
     )
     return Preferences(search=search, expectations=expectations, ranking=ranking)
 
@@ -150,6 +153,7 @@ def create_search(
     force_rank: bool = False,
     feedback_llm: bool = True,
     hide_seen: bool = False,
+    hide_proposed: bool = False,
     confirm: bool = False,
 ) -> int:
     """`confirm` : s'arrêter après la collecte pour faire confirmer l'évaluation par le LLM (coût estimé)."""
@@ -166,6 +170,7 @@ def create_search(
                 "force_rank": force_rank,
                 "feedback_llm": feedback_llm,  # résumé des avis transmis au LLM ?
                 "hide_seen": hide_seen,  # offres déjà consultées exclues ?
+                "hide_proposed": hide_proposed,  # offres des recherches précédentes exclues ?
                 "confirm": confirm,  # confirmation avant l'évaluation par le LLM ?
             },
             status="pending",
@@ -179,7 +184,8 @@ def rerank_search(user_id: int, search_id: int) -> int | None:
     """Nouvelle recherche qui re-trie les offres déjà en base avec les avis actuels (sans nouvelle collecte).
 
     Les paramètres d'origine sont conservés ; seuls les avis sont mis à jour. L'IA n'évalue que
-    les offres nouvelles dans la pré-sélection, ou toutes si le résumé des avis a changé.
+    les offres nouvelles dans la pré-sélection, ou toutes si le résumé des avis a changé. Les offres
+    déjà proposées ne sont pas écartées : réajuster, c'est re-trier les mêmes offres.
     """
     with session_scope() as session:
         source = session.scalar(
@@ -198,6 +204,7 @@ def rerank_search(user_id: int, search_id: int) -> int | None:
     prefs.ranking.liked_job_ids = fb.liked_job_ids
     prefs.ranking.disliked_job_ids = fb.disliked_job_ids
     prefs.ranking.seen_job_ids = seen_ids(user_id) if hide_seen else []
+    prefs.ranking.proposed_job_ids = []
     base_name = name.split(" · réajustée")[0]
     return create_search(
         user_id,

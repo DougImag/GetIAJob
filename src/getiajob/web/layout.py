@@ -333,6 +333,7 @@ THEME_PATHS = (
     "recherche",
     "resultats",
     "candidatures",
+    "cockpit-candidatures",
     "compte",
     "admin-utilisateurs",
     "admin-sources",

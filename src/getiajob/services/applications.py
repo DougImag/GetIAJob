@@ -90,6 +90,7 @@ class Application:
     salary: str | None = None
     score: float | None = None
     summary: str | None = None
+    sector: str | None = None  # secteur choisi par l'utilisateur (None : déduit de l'offre)
 
     @property
     def status_label(self) -> str:
@@ -149,6 +150,7 @@ def _to_dc(a: JobApplication) -> Application:
         salary=a.salary,
         score=a.score,
         summary=a.summary,
+        sector=a.sector,
     )
 
 
@@ -363,6 +365,12 @@ def update_details(
         app.location = (location or "").strip()[:255] or None
         app.url = (url or "").strip()[:1000] or None
         app.applied_on = applied_on
+
+
+def set_sector(user_id: int, application_id: int, sector: str | None) -> None:
+    """Corrige le secteur d'activité (None : revenir au secteur déduit de l'offre)."""
+    with session_scope() as session:
+        _owned(session, user_id, application_id).sector = (sector or "").strip()[:40] or None
 
 
 def add_note(user_id: int, application_id: int, kind: str, happened_on: date, comment: str | None) -> None:

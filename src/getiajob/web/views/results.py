@@ -378,6 +378,8 @@ def _criteria_chips(s: SearchSession) -> str:
         chips.append(("sliders", f"{n} avis pris en compte"))
     if n_seen := len(ranking.get("seen_job_ids", [])):
         chips.append(("eye", f"{n_seen} offre(s) déjà consultée(s) écartée(s)"))
+    if n_proposed := len(ranking.get("proposed_job_ids", [])):
+        chips.append(("eye", f"{n_proposed} offre(s) des recherches précédentes écartée(s)"))
     return "".join(f'<span class="gj-chip">{icon(i, 13)}{escape(t)}</span>' for i, t in chips)
 
 

@@ -130,6 +130,8 @@ UPGRADES = [
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS last_mail_import_at TIMESTAMPTZ",
     # v0.12.5 : calibrage de l'estimation des tokens (table créée en 0.12.5, colonne ajoutée ensuite)
     "ALTER TABLE llm_usage ADD COLUMN IF NOT EXISTS input_chars INTEGER",
+    # v0.13.0 : secteur d'activité corrigé à la main (cockpit des candidatures)
+    "ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS sector VARCHAR(40)",
     "UPDATE mail_imports SET mail_type = 'apec.fr' WHERE mail_type IS NULL AND status = 'imported'",
     # Mails classés « pas une alerte APEC » avant les types de mail : relus une fois pour détecter leur type
     "DELETE FROM mail_imports WHERE status = 'not_alert' AND mail_type IS NULL AND created_at < '2026-11-20'",

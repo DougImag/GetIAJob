@@ -463,6 +463,8 @@ class JobApplication(Base):
         Float
     )  # score final de l'offre pour l'un des CV de l'utilisateur
     summary: Mapped[str | None] = mapped_column(Text)  # synthèse de l'IA au moment de la candidature
+    # Secteur choisi par l'utilisateur (sinon déduit de l'offre : services/cockpit.py)
+    sector: Mapped[str | None] = mapped_column(String(40))
     status: Mapped[str] = mapped_column(String(20), default="applied")
     applied_on: Mapped[date] = mapped_column(Date)
     next_step: Mapped[str | None] = mapped_column(String(255))

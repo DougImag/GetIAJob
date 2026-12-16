@@ -270,15 +270,19 @@ def select_candidates(
         session.flush()
 
     hidden, seen = set(ranking.hidden_job_ids), set(ranking.seen_job_ids)
+    proposed = set(ranking.proposed_job_ids)
     kept: list[JobOffer] = []
     reasons: list[str] = []
-    n_seen = 0
+    n_seen = n_proposed = 0
     for job in jobs:
         if job.id in hidden:
             log.debug("Exclue « %s » : écartée par l'utilisateur", job.title)
         elif job.id in seen:
             log.debug("Exclue « %s » : déjà consultée", job.title)
             n_seen += 1
+        elif job.id in proposed:
+            log.debug("Exclue « %s » : déjà proposée par une recherche précédente", job.title)
+            n_proposed += 1
         elif reason := hard_filter_reason(job, exp, levels):
             log.debug("Exclue « %s » : %s", job.title, reason)
             reasons.append(reason)
@@ -287,6 +291,8 @@ def select_candidates(
     log.info("%d/%d offres passent les filtres.", len(kept), len(jobs))
     if n_seen:
         log.info("%d offre(s) déjà consultée(s) écartée(s).", n_seen)
+    if n_proposed:
+        log.info("%d offre(s) déjà proposée(s) par une recherche précédente écartée(s).", n_proposed)
     if off_level := sum(1 for r in reasons if r.startswith(("niveau", "stage"))):
         log.info("Niveau visé (%s) : %d offre(s) écartée(s).", level_prompt(levels), off_level)
     if not kept:

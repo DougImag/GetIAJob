@@ -15,6 +15,7 @@ from getiajob.web.views import (
     admin_sources,
     admin_users,
     applications,
+    cockpit,
     dashboard,
     home,
     login,
@@ -61,6 +62,12 @@ PAGE_SPECS = {
         ":material/assignment_turned_in:",
         "candidatures",
     ),
+    "cockpit": (
+        cockpit.render,
+        "Cockpit candidatures",
+        ":material/monitoring:",
+        "cockpit-candidatures",
+    ),
     "mail_alerts": (
         mail_types.render,
         "Mes alertes e-mail",
@@ -100,7 +107,7 @@ if user:
     navigation = {
         "": [pages["home"], pages["account"]],
         "Mes ressources": [pages["dashboard"], pages["profile"]],
-        "Recherche": [pages["search"], pages["results"], pages["applications"]],
+        "Recherche": [pages["search"], pages["results"], pages["applications"], pages["cockpit"]],
     }
     if mailbox_configured():
         navigation["Recherche"].append(pages["mail_alerts"])

@@ -18,7 +18,7 @@ from getiajob.services.searches import (
     reset_search_form,
     save_search_form,
 )
-from getiajob.services.seen import seen_ids
+from getiajob.services.seen import proposed_ids, seen_ids
 from getiajob.services.users import get_profile
 from getiajob.web.layout import EXPERIENCE_LABELS, REMOTE_LABELS, freshness_input, parse_list, sources_input
 from getiajob.web.state import get_runner, go, go_profile, is_read_only, require_user
@@ -73,6 +73,7 @@ def render() -> None:
     defaults = load_preferences()
     n_feedback = len(list_feedback(user.id))
     seen = seen_ids(user.id)
+    proposed = proposed_ids(user.id)
     today = date.today()
     saved = load_search_form(user.id)
 
@@ -184,7 +185,8 @@ def render() -> None:
 
         use_feedback, feedback_llm = False, False
         hide_seen = saved.get("hide_seen", True)
-        if n_feedback or seen:
+        hide_proposed = saved.get("hide_proposed", True)
+        if n_feedback or seen or proposed:
             st.markdown("##### Mes avis")
         if n_feedback:
             use_feedback = st.toggle(
@@ -207,6 +209,14 @@ def render() -> None:
                 value=saved.get("hide_seen", True),
                 help="Les offres ouvertes avec « Voir l'offre » (ou leur titre) dans une recherche "
                 "précédente sont écartées : seules des offres que tu n'as pas encore vues sont classées.",
+            )
+        if proposed:
+            hide_proposed = st.toggle(
+                f"Ne pas reproposer les offres de mes recherches précédentes ({len(proposed)} offre(s))",
+                value=saved.get("hide_proposed", True),
+                help="Les offres qui figurent déjà dans les résultats d'une de tes recherches précédentes "
+                "sont écartées : la nouvelle recherche ne classe que des offres jamais proposées. "
+                "Tes candidatures et offres épinglées restent consultables dans leur recherche d'origine.",
             )
 
         with st.expander("Options avancées"):
@@ -285,7 +295,12 @@ def render() -> None:
         )
         signals = feedback_signals(user.id, with_digest=feedback_llm) if use_feedback else FeedbackSignals()
         prefs = build_preferences(
-            profile, opts, base=defaults, feedback=signals, seen_job_ids=seen if hide_seen else None
+            profile,
+            opts,
+            base=defaults,
+            feedback=signals,
+            seen_job_ids=seen if hide_seen else None,
+            proposed_job_ids=proposed if hide_proposed else None,
         )
         search_id = create_search(
             user.id,
@@ -296,6 +311,7 @@ def render() -> None:
             force_rank=force_rank,
             feedback_llm=use_feedback and feedback_llm,
             hide_seen=bool(seen) and hide_seen,
+            hide_proposed=bool(proposed) and hide_proposed,
             confirm=confirm_llm,
         )
         save_search_form(
@@ -305,6 +321,7 @@ def render() -> None:
             use_feedback=use_feedback if n_feedback else saved.get("use_feedback", True),
             feedback_llm=feedback_llm if n_feedback else saved.get("feedback_llm", True),
             hide_seen=hide_seen,
+            hide_proposed=hide_proposed,
             confirm_llm=confirm_llm,
         )
         get_runner().submit_search(search_id)
