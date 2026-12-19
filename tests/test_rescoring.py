@@ -51,3 +51,32 @@ def test_new_offer_needs_no_invalidation():
     session = FakeSession(None)
     job = job_scraper.store_posting(session, None, _posting("Texte"), "q")
     assert job.description == "Texte" and not session.statements
+
+
+def test_too_old_offers_are_detected():
+    from datetime import UTC, date, datetime
+
+    today = date(2026, 12, 16)
+    assert job_scraper.is_too_old(datetime(2026, 11, 20, tzinfo=UTC), 7, today)  # 26 jours
+    assert not job_scraper.is_too_old(datetime(2026, 12, 9, tzinfo=UTC), 7, today)  # pile 7 jours
+    assert not job_scraper.is_too_old(None, 7, today)  # date inconnue : gardée
+
+
+def test_reposted_offer_gets_newer_date():
+    from datetime import UTC, datetime
+
+    job = JobOffer(
+        id=42,
+        external_id="adz:1",
+        title="Chef de projet",
+        url="u",
+        description="Déjà là",
+        posted_at=datetime(2026, 11, 20, tzinfo=UTC),
+    )
+    posting = _posting(None)
+    posting.posted_at = datetime(2026, 12, 15, tzinfo=UTC)
+    job_scraper.store_posting(FakeSession(job), None, posting, "q")
+    assert job.posted_at == datetime(2026, 12, 15, tzinfo=UTC)
+    posting.posted_at = datetime(2026, 10, 1, tzinfo=UTC)  # date plus ancienne : ignorée
+    job_scraper.store_posting(FakeSession(job), None, posting, "q")
+    assert job.posted_at == datetime(2026, 12, 15, tzinfo=UTC)

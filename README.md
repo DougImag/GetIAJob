@@ -592,6 +592,10 @@ Tous les scripts passent par `scripts/cron-run.sh <journal> <commande>` (contene
 
 ## Journal des évolutions
 
+### 0.13.1 — 2026-12-16
+- **Fraîcheur des annonces respectée** : LinkedIn ne respecte pas toujours son propre filtre de date et renvoyait parfois des annonces de plusieurs semaines (ex. une annonce de 26 jours dans une recherche « 1 semaine »). Chaque offre collectée est désormais revérifiée (`job_scraper.is_too_old`, au jour près ; une offre sans date est gardée) et celles trop anciennes sont écartées avant l'enregistrement, avec leur nombre dans les journaux.
+- **Annonce republiée** : quand une source renvoie une date de publication plus récente pour une offre déjà connue (republication, ou même offre trouvée sur une autre source), cette date remplace l'ancienne (jusqu'ici, la date de la première collecte restait).
+
 ### 0.13.0 — 2026-12-11
 - **Cockpit candidatures** (nouvelle page du menu *Recherche*, `/cockpit-candidatures`, aussi accessible par le bouton *Cockpit* de *Mes candidatures*) : chiffres clés (rythme, taux de réponse et d'entretien, délai de réponse médian), nuage des entreprises avec le nombre de candidatures, camembert des secteurs d'activité, dépôts de candidatures par jour, frise de chaque candidature avec ses étapes, entonnoir, statuts, sources et constats « À retenir ». Filtres par période et par secteur.
 - **Cockpit — présentation soignée** dans le style du tableau de bord : bandeau en dégradé (résumé de la sélection, prochaine étape, entretiens, offres, candidatures en attente et à relancer), chiffres clés en cartes à icônes avec anneaux pour les taux, blocs arrondis titrés d'une icône (Lucide), nuage d'entreprises en pastilles teintées selon l'étape, anneau des secteurs avec le total au centre et légende détaillée (part, taux de réponse), entonnoir en forme d'entonnoir, statuts en barre empilée, sources aux couleurs des sites, constats « À retenir » en cartes colorées et liste « À relancer » à part. Graphiques harmonisés (police, axes discrets, sans cadre, en clair comme en sombre).

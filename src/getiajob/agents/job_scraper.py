@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
@@ -120,6 +120,18 @@ def _find_duplicate(
     )
 
 
+def is_too_old(posted_at: datetime | None, days: int, today: date | None = None) -> bool:
+    """Offre publiée avant la fenêtre demandée (comparaison au jour près ; date inconnue : gardée).
+
+    Les sources ne respectent pas toujours leur propre filtre de date (LinkedIn glisse parfois des
+    annonces de plusieurs semaines) : on revérifie donc chaque offre reçue.
+    """
+    if posted_at is None:
+        return False
+    today = today or datetime.now(UTC).date()
+    return posted_at.astimezone(UTC).date() < today - timedelta(days=days)
+
+
 def _content_changed(session: Session, job: JobOffer) -> None:
     """Le texte de l'offre a changé : son vecteur et ses notes IA doivent être recalculés.
 
@@ -129,6 +141,12 @@ def _content_changed(session: Session, job: JobOffer) -> None:
     job.embedding = None
     if job.id is not None:
         session.execute(update(JobMatch).where(JobMatch.job_id == job.id).values(assessment_key=None))
+
+
+def _refresh_posted_at(job: JobOffer, posting: JobPosting) -> None:
+    """Annonce republiée : on garde la date de publication la plus récente."""
+    if posting.posted_at and (job.posted_at is None or posting.posted_at > job.posted_at):
+        job.posted_at = posting.posted_at
 
 
 def store_posting(
@@ -148,6 +166,7 @@ def store_posting(
             _content_changed(session, job)
         job.salary = job.salary or posting.salary
         job.criteria = {**posting.criteria, **(job.criteria or {})}
+        _refresh_posted_at(job, posting)
         job.last_seen_at = datetime.now(UTC)
         return job
     if job is None:
@@ -165,6 +184,7 @@ def store_posting(
             criteria={},
         )
         session.add(job)
+    _refresh_posted_at(job, posting)
     job.last_seen_at = datetime.now(UTC)
 
     if not job.description:
@@ -212,6 +232,7 @@ def scrape_jobs(profile: CVProfile, prefs: Preferences, user_id: int | None = No
                 for query in queries:
                     for location in prefs.search.locations:
                         found: set[int] = set()
+                        too_old = 0
                         started = time.monotonic()
                         for posting in source.search(
                             query,
@@ -222,6 +243,9 @@ def scrape_jobs(profile: CVProfile, prefs: Preferences, user_id: int | None = No
                             experience_levels=prefs.search.experience_levels,
                         ):
                             check_cancelled()
+                            if is_too_old(posting.posted_at, prefs.search.days):
+                                too_old += 1
+                                continue
                             job = store_posting(session, source, posting, query)
                             session.flush()
                             found.add(job.id)
@@ -234,6 +258,13 @@ def scrape_jobs(profile: CVProfile, prefs: Preferences, user_id: int | None = No
                             duration_ms=int((time.monotonic() - started) * 1000),
                         )
                         log.info("%s — « %s » @ %s : %d offres", label, query, location, len(found))
+                        if too_old:
+                            log.info(
+                                "%s — %d offre(s) plus ancienne(s) que %d j écartée(s).",
+                                label,
+                                too_old,
+                                prefs.search.days,
+                            )
             except SearchCancelled:
                 session.commit()  # les offres déjà collectées restent en base
                 raise
